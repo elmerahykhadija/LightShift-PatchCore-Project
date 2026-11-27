@@ -1,3 +1,27 @@
-/app/__pycache__
-/notebooks/.ipynb_checkpoints
-/data
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Data & large outputs (never commit these)
+/data/
+notebooks/resultats_*/
+notebooks/mlruns*/
+notebooks/artifacts_*/
+
+# MLflow databases
+*.db
+
+# Model weights & memory banks (binary, too large for git)
+*.pt
+*.pth
+*.onnx
+*.pkl
+*.npy
+
+
+# OS
+.DS_Store
