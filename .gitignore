@@ -1,3 +1,5 @@
 /app/__pycache__
 /notebooks/.ipynb_checkpoints
 /data
+/notebooks/resultats_B1/images
+/notebooks/mlruns_lightshift
