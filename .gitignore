@@ -1,5 +1,9 @@
 /app/__pycache__
 /notebooks/.ipynb_checkpoints
 /data
+<<<<<<< HEAD
 /notebooks/resultats_B1/images
 /notebooks/mlruns_lightshift
+=======
+__pycache__/
+>>>>>>> b3-conformal
