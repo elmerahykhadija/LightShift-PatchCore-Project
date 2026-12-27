@@ -1,0 +1,78 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LightShift · Inspection</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f6;color:#15283b;font:15px system-ui}header,nav,article,form,.grid{display:flex;gap:14px}header{background:#10283b;color:white;align-items:center;justify-content:space-between;padding:18px 6%}b{font-size:21px}b span{color:#62e2c2}main{max-width:1160px;margin:auto;padding:32px 5%}button,select,input{font:inherit;border:1px solid #ccd7de;border-radius:9px;padding:11px;background:white;color:inherit;width:100%}button{background:#007762;color:white;border:0;cursor:pointer;font-weight:600}button:disabled{opacity:.5}nav button{background:transparent}nav .active{background:#315064}form,article{flex-direction:column;background:white;border-radius:16px;padding:22px;min-width:0}form{flex:1}article{flex:1}section{flex:2;min-width:0}label,small{font-size:13px;color:#516779}select,input{margin-top:6px}img,.placeholder{width:100%;aspect-ratio:1;object-fit:contain;background:#edf2f5;border-radius:10px;display:grid;place-items:center;color:#667988}h2{margin:0;font-size:18px}summary{cursor:pointer}#msg{color:#9b4318}table{width:100%;background:white;border-collapse:collapse}td,th{text-align:left;padding:12px;border-bottom:1px solid #ddd;white-space:nowrap}#monitor{overflow:auto}strong{color:#007762}.bad{color:#be4421}@media(max-width:760px){.grid,header{flex-direction:column}}
+</style>
+<header><b>◈ Light<span>Shift</span></b><nav><button id="inspect" class="active">Inspection</button><button id="monitorBtn">Monitoring</button></nav></header>
+<main><div id="work"><h1>Inspection des défauts</h1>
+<div class="grid"><form id="controls">
+<label>Catégorie<select id="cat" name="cat"></select></label>
+<label>Éclairage simulé<select id="light" name="light"></select></label>
+<label>Méthode<select id="method" name="method"><option>B1</option><option>B2</option><option>B3</option><option>B2+B3</option></select></label>
+<small id="cal">Calibration automatique sur les images normales MVTec du projet. La première analyse peut prendre plus de temps.</small>
+<label>Image à inspecter<input required type="file" name="image" accept="image/*" id="file"></label>
+<button>Analyser l’image</button></form>
+<section><div class="grid"><article id="left"></article><article id="right"></article></div><p>En cas de défaut détecté, les cadres rouges indiquent les zones suspectes. La couleur orange montre l’intensité des anomalies.</p></section></div></div>
+<div id="monitor" hidden><h1>Monitoring</h1><button id="refresh">Actualiser</button><p id="summary"></p><h2>Dérive du score Vanilla</h2><p>Image chargée en gris et éclairage simulé en vert, sur les 100 dernières inspections en mémoire.</p><div id="rows"></div><h2>Calibrations actives</h2><div id="profiles"></div></div>
+<p id="msg" role="status"></p></main>
+<script>
+const el=id=>document.getElementById(id)
+let lights=[]
+async function request(url,data){
+ const r=await fetch('/'+url,data?{method:'POST',body:data}:{})
+ const j=await r.json()
+ if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:'Vérifiez les fichiers envoyés.')
+ return j
+}
+async function run(fn){
+ el('msg').textContent='Traitement en cours…'
+ document.querySelectorAll('button,select,input').forEach(x=>x.disabled=true)
+ try{await fn();el('msg').textContent=''}catch(e){el('msg').textContent=e.message}
+ finally{document.querySelectorAll('button,select,input').forEach(x=>x.disabled=false)}
+}
+function reset(){
+ el('cal').hidden=!el('method').value.includes('B3')
+
+ for(const id of ['left','right'])el(id).innerHTML='<h2>'+(id==='left'?'PatchCore Vanilla':el('method').value)+'</h2><div class="placeholder">En attente d’image</div>'
+}
+el('controls').onchange=reset
+el('controls').onsubmit=e=>{
+ e.preventDefault()
+ const data=new FormData(e.target)
+ reset()
+ run(async()=>{
+ const r=await request('predict',data)
+ for(const [id,name] of [['left','Vanilla'],['right',r.method]]){
+ const v=r[name]
+ el(id).innerHTML='<h2>'+name+'</h2><img alt="Localisation des défauts" src="data:image/png;base64,'+r.maps[name]+'"><strong class="'+(v.defect?'bad':'')+'">'+(v.defect?'Défaut détecté':'Normal')+'</strong>Score '+v.score.toFixed(3)+' · Seuil '+v.threshold.toFixed(3)
+ }
+ })
+}
+function table(head,rows){
+ return '<table><tr><th>'+head.join('</th><th>')+'</th></tr>'+rows.map(row=>'<tr><td>'+row.join('</td><td>')+'</td></tr>').join('')+'</table>'
+}
+function show(m){
+ el('monitor').hidden=!m
+ el('work').hidden=m
+ el('monitorBtn').classList.toggle('active',m)
+ el('inspect').classList.toggle('active',!m)
+ if(m)run(async()=>{
+ const {history:h,calibrations:c}=await request('metrics')
+ const times=h.map(x=>x.ms).sort((a,b)=>a-b)
+ el('summary').textContent=h.length?h.length+' inspections · Latence p95 hors chargement et encodage '+times[Math.ceil(h.length*.95)-1]+' ms':'Aucune inspection enregistrée'
+ const max=Math.max(1,...h.flatMap(x=>[x.original,x.Vanilla.score]))
+ const bar=(v,color)=>'<div style="height:6px;margin:3px;background:'+color+';width:'+100*v/max+'%"></div>'
+ el('rows').innerHTML=table(['Catégorie','Éclairage','Avant → après','Dérive','Méthode','Score / seuil','Durée'],h.map(x=>[x.cat,lights[x.light],x.original.toFixed(2)+' → '+x.Vanilla.score.toFixed(2),bar(x.original,'#9dacbd')+bar(x.Vanilla.score,'#007762'),x.method,x[x.method].score.toFixed(3)+' / '+x[x.method].threshold.toFixed(3),x.ms+' ms']))
+ el('profiles').innerHTML=table(['Catégorie','Éclairage','Images','Seuil B3','Seuil B2+B3','Durée'],c.map(x=>[x.cat,lights[x.light],x.n,x.B3.toFixed(3),x['B2+B3'].toFixed(3),x.seconds+' s']))
+ })
+}
+el('inspect').onclick=()=>show(false)
+el('monitorBtn').onclick=el('refresh').onclick=()=>show(true)
+reset()
+run(async()=>{
+ const h=await request('health')
+ lights=h.lights
+ h.categories.forEach(x=>el('cat').add(new Option(x,x)))
+ lights.forEach((x,i)=>el('light').add(new Option(x,i)))
+})
+</script></html>
