@@ -1,5 +1,5 @@
 import numpy as np
-from briques.b3_conformal import seuil_conforme
+from notebooks.briques.b3_conformal import seuil_conforme
 
 rng = np.random.default_rng(0)   # générateur aléatoire, graine fixée
 alpha, n = 0.05, 50

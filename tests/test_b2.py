@@ -1,5 +1,5 @@
 import numpy as np
-from briques.b2_alignement import calculer_stats, aligner, aligner_instance
+from notebooks.briques.b2_alignement import calculer_stats, aligner, aligner_instance
 
 rng = np.random.default_rng(0)              # graine fixée  mêmes résultats à chaque fois
 D = 384                                     # 384 caractéristiques comme le vrai modèle

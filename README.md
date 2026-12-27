@@ -76,50 +76,113 @@ Les figures synthétisant les résultats de la baseline se trouvent dans `notebo
 - `baseline_metrics.png` : Graphique comparatif des métriques AUROC image, AUROC pixel et AU-PRO.
 - `bottle_example_heatmap.png` : Exemple de carte de localisation d'anomalie sur la catégorie `bottle`.
 
-## 5. Comparaison des notebooks et analyse
+## 5. Comparaison des méthodes
 
-Les résultats disponibles couvrent trois expériences : la baseline Vanilla (`01_patchcore_vanilla.ipynb`), la comparaison Vanilla/B1 et les changements photométriques (`03_B1_patchcore.ipynb`), ainsi qu'une analyse exploratoire des dérives photométriques (`02_photometric_shifts.ipynb`). Les métriques détaillées de B1 se trouvent dans `notebooks/resultats_B1/resultats_Vanilla_B1.csv` ; celles de la baseline sont dans `notebooks/artifacts_baseline/metrics/baseline_results.csv`.
+Les tableaux ci-dessous résument les CSV présents dans `notebooks/resultats_B1/`, `notebooks/resultats_B3/` et `notebooks/resultats_B4/`, ainsi que la baseline. Les moyennes sont macro, non pondérées sur `bottle`, `carpet` et `metal_nut`. Les expériences utilisent les splits enregistrés dans `notebooks/artifacts_baseline/splits/` et une banque de 256 patchs par catégorie.
 
-### Vanilla et B1 sur les images originales
+### Images originales
 
-| Catégorie | Modèle | AUROC image | AP image | AUROC pixel | AU-PRO |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| Bottle | Vanilla | 0,9762 | 0,9913 | 0,9754 | 0,9416 |
-| Bottle | B1 | **0,9794** | **0,9939** | 0,9726 | 0,9382 |
-| Carpet | Vanilla | **0,9081** | **0,9708** | **0,9786** | **0,9240** |
-| Carpet | B1 | 0,8812 | 0,9618 | 0,9766 | 0,9079 |
-| Metal nut | Vanilla | **0,8294** | **0,9524** | 0,9054 | **0,8394** |
-| Metal nut | B1 | 0,7962 | 0,9427 | **0,9091** | 0,8209 |
+| Méthode | AUROC image | AP image | TPR | FPR | F1 | AUROC pixel | AU-PRO |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vanilla | 0,9046 | 0,9715 | 0,8251 | 0,1058 | 0,8868 | 0,9531 | 0,9016 |
+| B1 | 0,8856 | 0,9661 | — | 0,1089 | 0,8202 | 0,9528 | 0,8890 |
+| B3 | 0,9046 | — | 0,5129 | 0,0390 | 0,6475 | — | — |
+| B2-a | 0,8746 | — | 0,7524 | 0,1232 | 0,8315 | — | — |
+| B2-a + B3 | 0,8746 | — | 0,5063 | 0,0628 | 0,6181 | — | — |
+| B2-b | 0,8938 | — | 0,8513 | 0,1701 | **0,8928** | — | — |
+| B2-b + B3 | 0,8938 | — | 0,3746 | **0,0271** | 0,5367 | — | — |
+| B4 | **0,9242** | **0,9773** | — | 0,0874 | 0,8730 | — | — |
 
-B1 améliore légèrement la détection d'image sur `bottle` (+0,32 point d'AUROC), mais Vanilla reste meilleur sur `carpet` et `metal_nut` (respectivement +2,69 et +3,32 points). Pour la localisation, B1 gagne 0,37 point d'AUROC pixel sur `metal_nut`, tandis que Vanilla obtient un AU-PRO supérieur dans les trois catégories. Sur ces images originales, B1 n'apporte donc pas d'amélioration globale uniforme.
+Les tirets signalent une métrique non enregistrée dans le CSV correspondant. B4 a le meilleur AUROC et la meilleure AP moyennes sur les images originales, mais son F1 reste légèrement sous Vanilla. B2-b obtient le meilleur F1 sans B3, au prix d’un FPR plus élevé. L’ajout de B3 rapproche le FPR de 5 %, mais réduit le F1 et le taux de détection. Le TPR n’est pas enregistré pour B1 et B4.
 
-### Sensibilité aux changements photométriques
+Le tableau B4 est calculé sur le test MVTec chargé sans transformation photométrique. Il ne mesure donc pas directement sa robustesse aux changements d’éclairage. Les résultats détaillés sont dans `notebooks/resultats_B4/resultats_B4.csv`.
 
-Le notebook 03 compare les deux banques sur des tests avec luminosité, contraste, gamma, température de couleur et ombrage modifiés, à trois intensités. Les tendances ci-dessous sont des moyennes non pondérées sur les trois catégories, exprimées en points de métrique (100 × différence de score entre B1 et Vanilla). Elles résument les résultats de `resultats_Vanilla_B1.csv`, sans prétendre remplacer l'examen par catégorie.
+### Dérive photométrique — notebook 02
 
-| Changement / intensité | Δ AUROC image B1−Vanilla | Δ AUROC pixel B1−Vanilla | Δ AU-PRO B1−Vanilla |
+Le notebook 02 suit les changements de moyenne et d’écart-type des représentations `layer2` et `layer3`, puis les met en relation avec la variation de l’AUROC et de l’AU-PRO. Le tableau résume, par catégorie, la moyenne des corrélations de Spearman des deux couches sur les 15 conditions modifiées :
+
+| Catégorie | Dérive moyenne ↔ ΔAUROC | Dérive écart-type ↔ ΔAUROC | Dérive moyenne ↔ ΔAU-PRO | Dérive écart-type ↔ ΔAU-PRO |
+| :--- | ---: | ---: | ---: | ---: |
+| Bottle | −0,061 | −0,034 | −0,872 | −0,843 |
+| Carpet | −0,941 | −0,963 | −0,947 | −0,940 |
+| Metal nut | −0,432 | −0,649 | −0,736 | −0,852 |
+
+La relation négative est la plus forte pour `carpet`, en détection comme en localisation. Pour `bottle`, la dérive est peu associée au classement AUROC, mais elle suit nettement les pertes d’AU-PRO. Ces corrélations sont descriptives, calculées sur 15 conditions par catégorie ; elles ne démontrent pas une causalité.
+
+Le seuil Vanilla fixé sur la validation source peut aussi produire un FPR très différent selon la transformation : pour `bottle`, il atteint 100 % sous luminosité forte et sous ombrage fort ; pour `carpet`, il atteint 85,7 % sous gamma fort. Le notebook calcule aussi un F1 avec un seuil optimal choisi sur le jeu de test : cet « oracle » sert uniquement à diagnostiquer l’effet du seuil et ne constitue pas une performance déployable, car il utilise les étiquettes du test.
+
+### Toutes les métriques sous changements photométriques
+
+Les valeurs ci-dessous moyennent les 15 conditions transformées et les trois catégories. B4 n’a pas encore été testé sur ces conditions. Les métriques pixel et l’AP ne sont pas enregistrées par B2/B3 ; le TPR n’est pas enregistré par B1.
+
+| Méthode | AUROC image | AP image | TPR | FPR | F1 | AUROC pixel | AU-PRO |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vanilla | 0,8770 | 0,9627 | 0,7967 | 0,2261 | 0,8451 | 0,9437 | 0,8769 |
+| B1 | 0,8707 | 0,9589 | — | 0,1523 | 0,7693 | 0,9493 | 0,8771 |
+| B3 | 0,8770 | — | 0,5313 | **0,0461** | 0,6549 | — | — |
+| B2-a | 0,8467 | — | 0,7595 | 0,2231 | 0,8226 | — | — |
+| B2-a + B3 | 0,8467 | — | 0,4719 | 0,0526 | 0,5817 | — | — |
+| B2-b | 0,8659 | — | **0,8611** | 0,3548 | **0,8728** | — | — |
+| B2-b + B3 | 0,8659 | — | 0,4198 | 0,0522 | 0,5538 | — | — |
+| B4 | — | — | — | — | — | — | — |
+
+### Changements photométriques — notebook 03
+
+Le tableau suivant donne les écarts moyens B1 − Vanilla sur les trois catégories et les trois intensités de chaque famille. Les valeurs sont en points de pourcentage ; un ΔFPR négatif signifie moins de fausses alertes avec B1.
+
+| Transformation | Δ AUROC image | Δ FPR | Δ F1 |
 | :--- | ---: | ---: | ---: |
-| Luminosité forte | **+4,60** | **+1,71** | **+1,82** |
-| Contraste fort | **+1,67** | **+1,30** | **+1,74** |
-| Ombrage fort | −0,02 | **+1,78** | **+2,88** |
-| Gamma moyen | −4,35 | +0,39 | −0,59 |
-| Température forte | −2,07 | −0,02 | −0,84 |
+| Luminosité | +1,65 | −14,24 | −8,94 |
+| Contraste | +0,21 | −1,24 | −9,92 |
+| Gamma | −2,81 | −4,70 | −5,10 |
+| Température | −1,84 | −10,42 | −4,85 |
+| Ombrage | −0,36 | −6,31 | −9,10 |
+| **Moyenne des 15 conditions** | **−0,63** | **−7,38** | **−7,58** |
 
-Les gains de B1 sont les plus nets sous forte luminosité et fort contraste, notamment pour la détection d'image. Sous fort ombrage, le gain moyen concerne surtout la localisation (AU-PRO), sans gain de détection. Les transformations gamma dégradent en moyenne davantage l'AUROC image de B1 que celle de Vanilla. L'effet dépend toutefois beaucoup de la catégorie et du niveau : il ne faut pas conclure qu'une banque est systématiquement plus robuste à tous les changements.
+B1 réduit le FPR moyen pour les cinq familles, surtout sous luminosité. Son AUROC ne progresse que sous luminosité et contraste, et son F1 baisse dans chaque famille. B1 n’est donc pas un gain global : il échange une partie de la détection contre moins de fausses alertes.
 
-### Ce que montrent les autres notebooks
+B3 seul conserve le classement Vanilla (donc le même AUROC) et ajuste le seuil : le FPR moyen passe d’environ 22,6 % à 4,6 %, avec une baisse du TPR et du F1. B2-b sans B3 détecte davantage de défauts en moyenne, mais son FPR monte à 35,5 %. Les combinaisons avec B3 ramènent le FPR moyen près de 5 %, au prix d’un TPR plus faible. Le seuil B3 dépasse toutefois 5 % dans 9 des 45 couples catégorie-condition transformée ; les variantes B2-a + B3 et B2-b + B3 le dépassent respectivement dans 15 et 13 cas. La moyenne ne garantit donc pas le niveau visé pour chaque catégorie et éclairage. B4 n’a pas de résultat sur ces tests photométriques dans les artefacts actuels.
 
-- `01_patchcore_vanilla.ipynb` retrouve les résultats de la baseline du tableau initial (83 images de test pour `bottle`, 117 pour `carpet`, 115 pour `metal_nut`). Les valeurs sont cohérentes avec les artefacts exportés.
-- `02_photometric_shifts.ipynb` génère des exemples transformés et étudie les écarts de représentations (`layer2`, `layer3`) en relation avec les variations de détection et de localisation. Il s'agit d'une analyse exploratoire de dérive, pas d'un protocole distinct de comparaison des banques à retenir comme score de référence.
-- `04_B4.ipynb` ne contient pas de sorties de métriques enregistrées dans le notebook ni de fichier de résultats associé dans le dépôt. Il n'est donc pas possible d'en faire une comparaison quantitative sur la base des artefacts actuels.
+### Comment combiner les méthodes
 
-### Interprétation et limites
+Les briques n’agissent pas toutes au même endroit du pipeline : B1 enrichit la banque mémoire avec des vues photométriques, B4 adapte les embeddings avec un adaptateur appris sur des normales source, B2 transforme les embeddings avant le score k-NN, et B3 choisit un seuil à partir de scores normaux de calibration. Une composition possible est donc :
 
-Les chiffres mesurent les performances sur trois catégories MVTec et ne suffisent pas à établir une robustesse générale. Les mesures B1 sont par catégorie et par condition ; les moyennes du tableau sont non pondérées, et les transformations fortes peuvent produire des variations importantes selon la catégorie. L'AUROC image mesure le classement des images normales/anormales, tandis que l'AUROC pixel et l'AU-PRO évaluent la localisation ; une hausse de l'une ne garantit pas une hausse des autres. Pour reproduire ou approfondir la comparaison, utiliser les splits et CSV déjà enregistrés plutôt que comparer des exécutions reposant sur des séparations de données différentes.
+```text
+B1 ou B4 → B2 facultatif → score k-NN → seuil B3 facultatif
+```
 
----
+B1 et B4 sont d’abord à comparer comme deux options d’adaptation ; les empiler tout de suite risque de cumuler deux corrections photométriques sans preuve de gain. B2 doit être recalculé dans l’espace de caractéristiques effectivement utilisé : si B4 est choisi, les statistiques source et la banque k-NN doivent être produites après l’adaptateur. B3 peut ensuite calibrer les scores de n’importe quelle variante, à condition que le modèle, la banque et B2 soient figés avant la calibration.
+
+Le notebook 05 mesure déjà `B2-b + B3` sur le score Vanilla. Sous transformations, cette combinaison obtient un FPR moyen de 5,2 %, mais un TPR de 42,0 % et un F1 de 0,554 ; B3 seul obtient un FPR moyen de 4,6 %, un TPR de 53,1 % et un F1 de 0,655. Dans ces résultats, B2-b n’améliore donc pas le compromis après calibration conformelle. Le FPR dépasse encore 5 % dans 13 des 45 couples catégorie-condition pour `B2-b + B3`.
+
+Pour la suite, les deux expériences les plus informatives sont `B1 + B3` et `B4 + B3`, avec les mêmes splits et la même banque de 256 patchs. B1 a déjà été testé sous éclairages transformés ; B4 a le meilleur AUROC moyen sur le test original, mais n’a pas encore été évalué sur des images transformées. `B4 + B2-b + B3` peut ensuite servir d’ablation pour vérifier si l’alignement cible ajoute quelque chose après B4. Il faut garder `target_test` uniquement pour l’évaluation : réserver 10 normales de `target_calibration` à B2-b, puis les normales restantes à B3, comme dans le protocole du notebook 05.
+
+Le choix dépend de l’objectif. Si la priorité est un FPR proche de 5 %, B3 est le mécanisme de seuil à garder, en acceptant une baisse du TPR. Si la priorité est le F1, B2-b seul est meilleur dans les moyennes transformées actuelles (0,873), mais son FPR moyen de 35,5 % est trop haut pour une contrainte de 5 %. Les nouvelles combinaisons doivent être jugées sur AUROC/AP pour le classement et FPR/TPR/F1 pour le seuil, rapportés par catégorie et condition, pas seulement par moyenne.
+
+### Localisation pixel
+
+Seuls Vanilla et B1 enregistrent des métriques de localisation pixel. Sur les images originales, leurs moyennes macro sont :
+
+| Méthode | AUROC pixel | AU-PRO |
+| :--- | ---: | ---: |
+| Vanilla | **0,9531** | **0,9016** |
+| B1 | 0,9528 | 0,8890 |
+
+Les résultats B2, B3 et B4 ne contiennent pas d’AUROC pixel ni d’AU-PRO ; ils ne permettent donc pas de conclure sur la qualité des cartes de localisation.
+
+### Limites de comparaison
+
+Ces moyennes résument trois catégories et ne remplacent pas les résultats par catégorie. B1 et B2/B3 reportent des métriques de seuil depuis leurs propres expériences ; de petites différences entre leurs lignes Vanilla peuvent venir de leur exécution respective. B3 utilise des normales de calibration cibles distinctes du test. Sa garantie split-conformal porte sur le FPR marginal des normales sous échangeabilité, pas sur la détection des défauts. Enfin, B4 est une ablation d’adaptation contrastive entraînée sur des vues photométriques normales source ; son évaluation enregistrée porte sur le test non transformé.
 
 ## 6. Guide d'exécution
+
+### Version finale B2, B3 et B4
+
+La branche `version-finale` ajoute l’alignement diagonal B2, le seuil split-conformal B3 et l’adaptateur résiduel B4. Exécuter les notebooks dans l’ordre `01_patchcore_vanilla.ipynb`, `05_B2_B3.ipynb`, puis `04_B4.ipynb`. Le notebook B2/B3 utilise les splits enregistrés dans `notebooks/artifacts_baseline/splits/`; les normales `target_calibration` restent distinctes de `target_test`. B2-b utilise 10 normales cibles pour estimer les statistiques, puis les autres normales de calibration pour B3. Les seuils fixes source sont calculés avec `source_val`.
+
+À α = 5 %, le seuil conformel fini-sample est fini uniquement à partir de 19 scores de calibration (`ceil((n+1)(1-α)) <= n`). Les splits actuels fournissent 32 à 42 normales cibles : après les 10 images B2, il reste 22 à 32 scores pour B3. Cette garantie est marginale et suppose l’échangeabilité entre calibration et nouvelles images normales sous la même condition d’éclairage ; elle ne garantit pas le classement des défauts ni un FPR conditionnel par catégorie de défaut.
+
+Le budget de banque de 256 patchs reste le réglage pilote commun aux méthodes, pas un optimum établi. B4 est une ablation optionnelle apprise uniquement sur des images normales source : vues photométriques appariées, backbone gelé, projection résiduelle 1×1 et perte contrastive InfoNCE. Son résultat doit être comparé au même budget mémoire et au même split. Les notebooks ne doivent être présentés comme des résultats exécutés que lorsqu’ils ont été relancés dans l’environnement PyTorch du projet.
 
 ### Lancement avec Docker Compose
 
