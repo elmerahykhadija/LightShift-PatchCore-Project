@@ -93,7 +93,7 @@ Les tableaux ci-dessous résument les CSV présents dans `notebooks/resultats_B1
 | B2-b + B3 | 0,8938 | — | 0,3746 | **0,0271** | 0,5367 | — | — |
 | B4 | **0,9242** | **0,9773** | — | 0,0874 | 0,8730 | — | — |
 
-Les tirets signalent une métrique non enregistrée dans le CSV correspondant. B4 a le meilleur AUROC et la meilleure AP moyennes sur les images originales, mais son F1 reste légèrement sous Vanilla. B2-b obtient le meilleur F1 sans B3, au prix d’un FPR plus élevé. L’ajout de B3 rapproche le FPR de 5 %, mais réduit le F1 et le taux de détection. Le TPR n’est pas enregistré pour B1 et B4.
+Les tirets signalent une métrique absente des CSV actuellement enregistrés. Les notebooks ont été modifiés pour la calculer; il faut relancer leurs cellules d’évaluation pour obtenir les nouvelles colonnes. B4 a le meilleur AUROC et la meilleure AP moyennes sur les images originales, mais son F1 reste légèrement sous Vanilla. B2-b obtient le meilleur F1 sans B3, au prix d’un FPR plus élevé. L’ajout de B3 rapproche le FPR de 5 %, mais réduit le F1 et le taux de détection. Le TPR n’est pas enregistré pour B1 et B4.
 
 Le tableau B4 est calculé sur le test MVTec chargé sans transformation photométrique. Il ne mesure donc pas directement sa robustesse aux changements d’éclairage. Les résultats détaillés sont dans `notebooks/resultats_B4/resultats_B4.csv`.
 
