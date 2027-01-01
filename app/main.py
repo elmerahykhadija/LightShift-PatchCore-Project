@@ -160,7 +160,7 @@ def predict(image:UploadFile, cat:str=Form(), light:int=Form(), method:str=Form(
         for name,m in maps.items():
             output = base.copy()
             if row[name]["defect"]:
-                # Le seuil image décide de l'alerte. Les pics locaux en indiquent la position.
+
                 regions, _ = label(m >= m.max() * 0.85, structure=np.ones((3,3)))
                 draw = ImageDraw.Draw(output)
                 for y, x in find_objects(regions):
