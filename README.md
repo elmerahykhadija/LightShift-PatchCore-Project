@@ -1,51 +1,54 @@
-# Comparaison de B1, B2 et B3 pour PatchCore sous changement d’éclairage
+# LightShift · PatchCore sous changement d’éclairage
 
-## Problème étudié
+Sur MVTec AD, comment réduire les fausses alarmes quand l’éclairage change tout en détectant les défauts ? Sur les 45 conditions perturbées, **B3 ramène le taux moyen de fausses alarmes de 22,6 % à 4,6 %**, mais le rappel passe de 79,7 % à 53,1 %. B2-b détecte le plus de défauts (86,1 %) et déclenche une alarme sur 35,5 % des images normales.
 
-> **À compléter / valider avant diffusion :** PatchCore est entraîné sur des images normales prises sous un éclairage de référence. Quand l’éclairage change au déploiement (luminosité, contraste, gamma, température de couleur ou ombrage), les caractéristiques des images normales s’éloignent de la banque mémoire. Leurs scores d’anomalie montent alors, ce qui crée de fausses alarmes. Un seuil appris sur l’éclairage d’origine peut aussi manquer des défauts sous le nouvel éclairage. Le but est de réduire les fausses alarmes tout en conservant la détection et la localisation des défauts.
+## Protocole
 
-## Ce que testent les notebooks
+PatchCore construit sa banque mémoire à partir d’images normales. Le test couvre trois catégories (`bottle`, `carpet`, `metal_nut`) et cinq perturbations simulées (luminosité, contraste, gamma, température de couleur et ombrage), chacune à trois intensités. Chaque couple catégorie–condition a le même poids dans les moyennes.
 
-- **Notebook 1 — Vanilla :** PatchCore de référence, banque mémoire construite sur les images normales d’origine.
-- **Notebook 2 — perturbations photométriques :** mesure l’effet des cinq changements d’éclairage et de trois intensités. Il établit le problème; ce n’est pas une adaptation.
-- **Notebook 3 — B1 :** enrichit la banque mémoire avec des patchs tirés d’images normales d’origine et de leurs versions à éclairage modifié. La taille finale de banque reste 256. Le notebook compare B1 à Vanilla sur les mêmes images de test.
-- **Notebook 5 — B2 et B3 :** B2 aligne les caractéristiques pour compenser le décalage d’éclairage; B2-a estime les statistiques sur l’image test, B2-b sur 10 images cibles normales. B3 recalcule un seuil conforme sur d’autres images cibles normales afin de viser un taux de fausses alarmes α = 0,05. Le notebook teste aussi B2-a + B3 et B2-b + B3.
+- **Vanilla** utilise les images normales d’origine et le seuil de référence.
+- **B1** enrichit la banque avec des patchs issus d’images normales sous plusieurs éclairages, pour une taille finale de 256.
+- **B2-a** aligne les caractéristiques à partir des statistiques de l’image test. **B2-b** les estime sur dix images normales de l’éclairage cible.
+- **B3** calibre un seuil conforme sur des images normales cibles distinctes pour viser 5 % de fausses alarmes. Il s’applique à Vanilla, B2-a ou B2-b.
 
-## Résultats disponibles
+## Résultats sous éclairage modifié
 
-Les chiffres ci-dessous sont des moyennes sur les trois catégories (`bottle`, `carpet`, `metal_nut`) et les conditions enregistrées. Les scores B2/B3 sont ceux du CSV existant, qui ne contient que AUROC, FPR, TPR et F1. Les résultats B1 disposent en plus de mesures de localisation pixel.
+Le FPR mesure la proportion d’images normales signalées à tort. Le TPR (rappel) mesure la proportion de défauts détectés au niveau image. L’AUROC et la précision moyenne (AP) évaluent le classement des scores. L’AU-PRO évalue la localisation par région de défaut.
 
-| Méthode | AUROC image | FPR | TPR | F1 | Lecture |
-|---|---:|---:|---:|---:|---|
-| Vanilla | 0,879 | 0,219 | 0,798 | 0,848 | Bonne détection, trop de fausses alarmes sous changement d’éclairage. |
-| B1 | 0,872 | 0,150 | — | 0,773 | Réduit le FPR moyen par rapport à Vanilla, avec une baisse de séparation et de F1. |
-| B3 | 0,879 | 0,046 | 0,530 | 0,654 | Respecte en moyenne la cible FPR, au prix d’une baisse du rappel. |
-| B2-a | 0,848 | 0,217 | 0,759 | 0,823 | Alignement par image; seul, ne contrôle pas le FPR. |
-| B2-a + B3 | 0,848 | 0,053 | 0,474 | 0,584 | Seuil contrôlé, mais FPR moyen légèrement au-dessus de 0,05. |
-| B2-b | 0,868 | 0,343 | 0,860 | 0,874 | Meilleur rappel/F1 moyen parmi les méthodes seules, mais FPR élevé. |
-| B2-b + B3 | 0,868 | 0,051 | 0,417 | 0,553 | Seuil contrôlé en moyenne, avec le rappel le plus faible des combinaisons calibrées. |
+| Méthode | AUROC image | AP image | FPR | TPR | F1 | AUROC pixel | AP pixel | AU-PRO |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Vanilla | 0,877 | 0,963 | 0,226 | 0,797 | 0,845 | 0,944 | 0,581 | 0,877 |
+| B1 | 0,871 | 0,959 | 0,152 | 0,685 | 0,769 | 0,949 | 0,576 | 0,877 |
+| B3 | 0,877 | 0,963 | 0,046 | 0,531 | 0,655 | 0,944 | 0,581 | 0,877 |
+| B2-a | 0,847 | 0,947 | 0,223 | 0,760 | 0,823 | 0,933 | 0,549 | 0,862 |
+| B2-a + B3 | 0,847 | 0,947 | 0,053 | 0,472 | 0,582 | 0,933 | 0,549 | 0,862 |
+| B2-b | 0,866 | 0,956 | 0,355 | 0,861 | 0,873 | 0,943 | 0,568 | 0,741 |
+| B2-b + B3 | 0,866 | 0,956 | 0,052 | 0,420 | 0,554 | 0,943 | 0,568 | 0,741 |
 
-Sur les résultats enregistrés, B3 dépasse FPR = 0,05 dans 10 conditions sur 48; B2-a + B3 dans 16 et B2-b + B3 dans 13. La garantie visée n’est donc pas satisfaite dans chaque condition avec les échantillons disponibles. Les moyennes ne doivent pas masquer les catégories et intensités difficiles.
+- **Fausses alarmes.** B3 dépasse 5 % de FPR dans 9 conditions perturbées sur 45, contre 15 pour B2-a + B3 et 13 pour B2-b + B3. Parmi ces trois méthodes, B3 seul conserve le meilleur rappel moyen.
+- **Localisation.** B1 obtient la meilleure AUROC pixel (0,949). Son AP pixel baisse légèrement par rapport à Vanilla (0,576 contre 0,581) et leur AU-PRO est identique à trois décimales. B3 modifie uniquement le seuil de décision image.
+- **Effet de l’éclairage.** Pour Vanilla, le FPR moyen passe de 10,6 % sur les images d’origine à 22,6 % sous perturbation. L’AUROC image passe de 0,905 à 0,877.
 
-## Comparaison des stratégies
+## Moyennes avec l’éclairage d’origine
 
-**B1 adapte la mémoire avant le déploiement.** Il expose PatchCore à plusieurs éclairages normaux et réduit le FPR moyen observé (0,219 → 0,150). Il ne gagne pas en AUROC image ni en F1 moyen dans les résultats existants, donc il n’est pas une amélioration générale. Il reste intéressant si l’on peut générer une gamme représentative d’éclairages pendant la préparation et si la réduction de FPR compte davantage que le rappel.
+Ces moyennes incluent les trois références et les 45 conditions perturbées. Les deux expériences donnent un rappel Vanilla légèrement différent (0,799 dans la comparaison B1 et 0,798 dans la comparaison B2/B3). Les tableaux utilisent la référence du notebook B2/B3.
 
-**B2 adapte les caractéristiques au décalage observé.** B2-b donne une séparation et un rappel meilleurs que B2-a dans ce CSV, mais ses fausses alarmes augmentent. Il faut donc le coupler à un seuil calibré si le taux d’alarme est contraint. B2-a évite les 10 images cibles dédiées, tandis que B2-b exige ces images normales.
+| Méthode | AUROC image | AP image | FPR | TPR | F1 | AUROC pixel | AP pixel | AU-PRO |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Vanilla | 0,879 | 0,963 | 0,219 | 0,798 | 0,848 | 0,944 | 0,584 | 0,878 |
+| B1 | 0,872 | 0,959 | 0,150 | 0,688 | 0,773 | 0,950 | 0,577 | 0,878 |
+| B3 | 0,879 | 0,963 | 0,046 | 0,530 | 0,654 | 0,944 | 0,584 | 0,878 |
+| B2-a | 0,848 | 0,948 | 0,217 | 0,759 | 0,823 | 0,934 | 0,551 | 0,864 |
+| B2-a + B3 | 0,848 | 0,948 | 0,053 | 0,474 | 0,584 | 0,934 | 0,551 | 0,864 |
+| B2-b | 0,868 | 0,957 | 0,343 | 0,860 | 0,874 | 0,944 | 0,572 | 0,747 |
+| B2-b + B3 | 0,868 | 0,957 | 0,051 | 0,417 | 0,553 | 0,944 | 0,572 | 0,747 |
 
-**B3 adapte la décision, pas la représentation.** Il abaisse nettement le FPR moyen tout en gardant l’AUROC inchangé par rapport à Vanilla, comme attendu puisque le seuil ne change pas le classement des scores. Cette réduction du FPR entraîne une baisse du TPR. B3 est la solution la plus directe quand α = 0,05 est la priorité opérationnelle.
+## Notebooks et résultats
 
-## Combinaisons recommandées
+1. [Télécharger MVTec AD](notebooks/Download_Data.ipynb) dans `/workspace/data/mvtec`.
+2. [Évaluer PatchCore Vanilla](notebooks/01_patchcore_vanilla.ipynb) et consulter les [mesures par catégorie](notebooks/resultats_patchcore/resultats.csv).
+3. [Appliquer les perturbations photométriques](notebooks/02_photometric_shifts.ipynb).
+4. [Comparer Vanilla et B1](notebooks/03_B1_patchcore.ipynb) sur les mêmes images de test. [Résultats détaillés B1](notebooks/resultats_B1/resultats_Vanilla_B1.csv)
+5. [Évaluer B2 et B3](notebooks/05_B2_B3.ipynb) seuls et en combinaison. [Résultats détaillés B2/B3](notebooks/resultats_B3/resultats_B2_B3.csv)
 
-1. **Choix opérationnel par défaut : Vanilla + B3.** C’est la meilleure option mesurée pour le contrôle moyen des fausses alarmes, avec FPR = 0,046, sans perte d’AUROC. Elle convient si le budget d’images normales cibles est limité et si une baisse de TPR est acceptable.
-2. **Si l’on veut adapter aussi les caractéristiques : B2-b + B3.** C’est la combinaison à privilégier pour évaluer un alignement cible explicite. Dans les résultats actuels, elle garde FPR proche de 0,05, mais son TPR (0,417) est inférieur à Vanilla + B3 (0,530). Choisir cette option seulement si les résultats par catégorie/condition confirment un avantage utile sur les défauts ciblés.
-3. **Option sans images cibles pour B2 : B2-a + B3.** Elle coûte moins en calibration que B2-b, mais son FPR moyen est 0,053 et le CSV montre 16 dépassements de la cible. Elle demande une calibration ou un protocole de seuil amélioré avant d’être retenue si α est strict.
-4. **Piste à tester, pas résultat démontré : B1 + B3.** B1 peut réduire le décalage de la banque et B3 régler le seuil pour le nouvel éclairage. Les notebooks ne testent pas directement cette combinaison; il faut la mesurer avec le même partage de données et un budget mémoire identique avant de la recommander en production.
-
-Je ne recommande pas de revendiquer **B1 + B2** ou **B1 + B2 + B3** à partir des expériences actuelles : elles ne sont pas évaluées dans les notebooks. Pour une prochaine expérience, comparer Vanilla + B3, B1 + B3 et B2-b + B3 sur le même split, et rapporter les résultats par catégorie et intensité en plus de la moyenne.
-
-## Limites à garder visibles
-
-- B1 n’a pas de colonne TPR dans son CSV enregistré; la cellule de calcul du notebook définit pourtant cette mesure. Elle est donc laissée vide ici.
-- Le CSV B2/B3 présent dans le dépôt ne contient pas AP ni les métriques pixel, même si le notebook les prévoit dans son code. La comparaison ci-dessus ne conclut donc pas sur la localisation des défauts pour B2/B3.
-- Un FPR moyen proche de 0,05 ne prouve pas que le taux est inférieur à 0,05 pour chaque catégorie et chaque type d’éclairage. Les effectifs de calibration sont modestes; la stabilité doit être vérifiée sur des répétitions ou davantage de normales cibles.
+Les expériences couvrent trois catégories et des changements d’éclairage simulés. Les combinaisons de B1 avec B2 ou B3 restent à évaluer.
